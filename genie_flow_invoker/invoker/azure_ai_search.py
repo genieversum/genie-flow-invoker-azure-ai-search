@@ -19,6 +19,9 @@ class AbstractAzureAISearchInvoker(
     The abstract Azure AI Search Invoker class. This class orchestrates the creation of
     the Azure AI Search Client. It also captures and maintains any default parameters
     that may have been set at the key `search_params` of a `meta.yaml` configuration file.
+
+    Uses the Azure AI Search SDK of which documentation can be found here:
+    https://azuresdkdocs.blob.core.windows.net/$web/python/azure-search-documents/11.5.1/azure.search.documents.html#module-azure.search.documents
     """
 
     def __init__(
