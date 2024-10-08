@@ -42,7 +42,7 @@ class AzureAISearchInvoker(
         )
         credential = AzureKeyCredential(key)
         client = SearchClient(
-            service_endpoint=service_endpoint,
+            endpoint=service_endpoint,
             index_name=index_name,
             credential=credential,
         )
