@@ -1,4 +1,5 @@
 from abc import ABC
+from copy import deepcopy
 
 from genie_flow_invoker import GenieInvoker
 from genie_flow_invoker.codec import JsonInputDecoder, JsonOutputEncoder
@@ -11,14 +12,19 @@ from azure.search.documents import SearchClient
 
 class AbstractAzureAISearchInvoker(
     GenieInvoker,
-    JsonInputDecoder,
     JsonOutputEncoder,
     ABC,
 ):
+    """
+    The abstract Azure AI Search Invoker class. This class orchestrates the creation of
+    the Azure AI Search Client. It also captures and maintains any default parameters
+    that may have been set at the key `search_params` of a `meta.yaml` configuration file.
+    """
 
     def __init__(
             self,
             search_client: SearchClient,
+            search_params: dict,
     ):
         """
         Instantiate a new AI Search Involer. It needs an Azure AI Search Client.
@@ -26,6 +32,7 @@ class AbstractAzureAISearchInvoker(
         """
         super().__init__()
         self._search_client = search_client
+        self._search_params = search_params
 
     @classmethod
     def from_config(cls, config: dict):
@@ -60,16 +67,28 @@ class AbstractAzureAISearchInvoker(
             "api_key",
             "Search API Key",
         )
+
         credential = AzureKeyCredential(key)
         client = SearchClient(
             endpoint=service_endpoint,
             index_name=index_name,
             credential=credential,
         )
-        return cls(client)
+
+        search_params = config.get("search_params", {})
+
+        return cls(client, search_params)
+
+    def _compile_params(self, new_params: dict) -> dict:
+        params = deepcopy(self._search_params)
+        params.update(new_params)
+        return params
 
 
-class AzureAISearchInvoker(AbstractAzureAISearchInvoker):
+class AzureAISearchInvoker(
+    AbstractAzureAISearchInvoker,
+    JsonInputDecoder,
+):
 
     def invoke(self, content: str) -> str:
         """
@@ -83,9 +102,10 @@ class AzureAISearchInvoker(AbstractAzureAISearchInvoker):
         :return: a JSON representation of the results obtained
         """
         try:
-            params = self._decode_input(content)
+            search_params = self._decode_input(content)
         except ValueError:
-            params = dict(search_text=content)
+            search_params = dict(search_text=content)
+        params = self._compile_params(search_params)
 
         logger.debug("Calling Azure AI Search with params {}", str(params))
         result = self._search_client.search(**params)
@@ -100,15 +120,17 @@ class AzureAILuceneSearchInvoker(AbstractAzureAISearchInvoker):
         This invokes a full Lucene search using the content parameter as the search
         definition.
 
+        Additional parameters for this invocation should be set on the `search_params`
+        key of the configuration file `meta.yaml`.
+
         Returns a JSON representation of the results obtained.
 
         :param content: the Lucene search definition
         :return: a JSON representation of the results obtained
         """
-        result = self._search_client.search(
-            search_text=content,
-            query_type="full",
-        )
+        search_params = dict(search_text=content, query_type="full")
+        params = self._compile_params(search_params)
+        result = self._search_client.search(**params)
         return self._encode_output(result)
 
 
@@ -118,11 +140,13 @@ class AzureAISemanticSearchInvoker(AbstractAzureAISearchInvoker):
         """
         Conducts a semantic search using the content parameter as the text to search.
 
+        Additional parameters for this invocation should be set on the `search_params`
+        key of the configuration file `meta.yaml`.
+
         :param content: the text to search semantically
         :return: a JSON representation of the results obtained
         """
-        result = self._search_client.search(
-            search_text=content,
-            query_type="semantic",
-        )
+        search_params = dict(search_text=content, query_type="semantic")
+        params = self._compile_params(search_params)
+        result = self._search_client.search(**params)
         return self._encode_output(result)
