@@ -1,3 +1,5 @@
+from abc import ABC
+
 from genie_flow_invoker import GenieInvoker
 from genie_flow_invoker.codec import JsonInputDecoder, JsonOutputEncoder
 from genie_flow_invoker.utils import get_config_value
@@ -7,10 +9,11 @@ from azure.core.credentials import AzureKeyCredential
 from azure.search.documents import SearchClient
 
 
-class AzureAISearchInvoker(
+class AbstractAzureAISearchInvoker(
     GenieInvoker,
     JsonInputDecoder,
     JsonOutputEncoder,
+    ABC,
 ):
 
     def __init__(
@@ -65,6 +68,9 @@ class AzureAISearchInvoker(
         )
         return cls(client)
 
+
+class AzureAISearchInvoker(AbstractAzureAISearchInvoker):
+
     def invoke(self, content: str) -> str:
         """
         The invocation of the Azure AI Search. Input is either the content to be searched
@@ -84,4 +90,39 @@ class AzureAISearchInvoker(
         logger.debug("Calling Azure AI Search with params {}", str(params))
         result = self._search_client.search(**params)
 
+        return self._encode_output(result)
+
+
+class AzureAILuceneSearchInvoker(AbstractAzureAISearchInvoker):
+
+    def invoke(self, content: str) -> str:
+        """
+        This invokes a full Lucene search using the content parameter as the search
+        definition.
+
+        Returns a JSON representation of the results obtained.
+
+        :param content: the Lucene search definition
+        :return: a JSON representation of the results obtained
+        """
+        result = self._search_client.search(
+            search_text=content,
+            query_type="full",
+        )
+        return self._encode_output(result)
+
+
+class AzureAISemanticSearchInvoker(AbstractAzureAISearchInvoker):
+
+    def invoke(self, content: str) -> str:
+        """
+        Conducts a semantic search using the content parameter as the text to search.
+
+        :param content: the text to search semantically
+        :return: a JSON representation of the results obtained
+        """
+        result = self._search_client.search(
+            search_text=content,
+            query_type="semantic",
+        )
         return self._encode_output(result)
