@@ -6,7 +6,8 @@ from genie_flow_invoker.codec import JsonInputDecoder, JsonOutputEncoder
 from genie_flow_invoker.utils import get_config_value
 
 from loguru import logger
-from azure.core.credentials import AzureKeyCredential
+from azure.identity import DefaultAzureCredential
+from azure.core.credentials import AzureKeyCredential, TokenCredential
 from azure.search.documents import SearchClient
 
 
@@ -30,7 +31,7 @@ class AbstractAzureAISearchInvoker(
             search_params: dict,
     ):
         """
-        Instantiate a new AI Search Involer. It needs an Azure AI Search Client.
+        Instantiate a new AI Search Invoker. It needs an Azure AI Search Client.
         :param search_client: the Azure AI Search Client
         """
         super().__init__()
@@ -49,6 +50,9 @@ class AbstractAzureAISearchInvoker(
         - api_key: the key to be used to access the AI Search Service. Can also be set
           using environment variable AZURE_SEARCH_API_KEY
 
+        If no API Key is provided, the Azure Search API client will try to authenticate
+        using the `DefaultAzureCredential`.
+
         :param config: the dictionary obtained from the configuration file `meta.yaml`
         :return: a new instance of the AI Search Invoker
         """
@@ -64,14 +68,27 @@ class AbstractAzureAISearchInvoker(
             "index_name",
             "Search Index Name",
         )
-        key = get_config_value(
-            config,
-            "AZURE_SEARCH_API_KEY",
-            "api_key",
-            "Search API Key",
-        )
 
-        credential = AzureKeyCredential(key)
+        if "api_key" in config:
+            logger.debug("Using API Key to authenticate to AI Search Service")
+            key = get_config_value(
+                config,
+                "AZURE_SEARCH_API_KEY",
+                "api_key",
+                "Search API Key",
+                None,
+            )
+            if key is None:
+                raise ValueError("The AI Search Service API key is not set")
+
+            credential = AzureKeyCredential(key)
+        else:
+            logger.debug(
+                "Using default Azure credential to "
+                "authenticate to Azure AI Search Service"
+            )
+            credential = DefaultAzureCredential()
+
         client = SearchClient(
             endpoint=service_endpoint,
             index_name=index_name,
