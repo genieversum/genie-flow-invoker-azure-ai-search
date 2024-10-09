@@ -69,18 +69,18 @@ class AbstractAzureAISearchInvoker(
             "Search Index Name",
         )
 
-        if "api_key" in config:
-            logger.debug("Using API Key to authenticate to AI Search Service")
-            key = get_config_value(
-                config,
-                "AZURE_SEARCH_API_KEY",
-                "api_key",
-                "Search API Key",
-                None,
+        key = get_config_value(
+            config,
+            "AZURE_SEARCH_API_KEY",
+            "api_key",
+            "Search API Key",
+            None,
+        )
+        if key is not None:
+            logger.debug(
+                "Using provided API Key to "
+                "authenticate to Azure AI Search Service"
             )
-            if key is None:
-                raise ValueError("The AI Search Service API key is not set")
-
             credential = AzureKeyCredential(key)
         else:
             logger.debug(
